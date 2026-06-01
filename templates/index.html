@@ -1,0 +1,177 @@
+﻿<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bike Pose Analyzer</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: "Segoe UI", system-ui, sans-serif; background: #0f1117; color: #e2e8f0; min-height: 100vh; }
+    header { background: linear-gradient(135deg, #1a1f2e, #16213e); border-bottom: 1px solid #2d3748; padding: 1.25rem 2rem; display: flex; align-items: center; gap: 0.75rem; }
+    header .logo { font-size: 1.8rem; }
+    header h1 { font-size: 1.3rem; font-weight: 700; color: #63b3ed; }
+    header p { font-size: 0.8rem; color: #718096; margin-top: 0.1rem; }
+    main { max-width: 1100px; margin: 2rem auto; padding: 0 1.5rem; }
+    .upload-zone { border: 2px dashed #2d3748; border-radius: 12px; padding: 2.5rem 2rem; text-align: center; cursor: pointer; transition: border-color 0.2s, background 0.2s; background: #1a1f2e; }
+    .upload-zone:hover, .upload-zone.dragging { border-color: #63b3ed; background: #1e2a3a; }
+    .upload-zone .icon { font-size: 2.5rem; margin-bottom: 0.75rem; }
+    .upload-zone p { color: #a0aec0; font-size: 0.95rem; }
+    .upload-zone span { color: #63b3ed; font-weight: 600; }
+    #file-input { display: none; }
+    .btn { display: inline-flex; align-items: center; gap: 0.5rem; background: #3182ce; color: #fff; border: none; padding: 0.65rem 1.5rem; border-radius: 8px; font-size: 0.95rem; font-weight: 600; cursor: pointer; transition: background 0.2s; margin-top: 1rem; }
+    .btn:hover { background: #2b6cb0; }
+    .btn:disabled { background: #4a5568; cursor: not-allowed; }
+    #status { margin-top: 1rem; padding: 0.75rem 1rem; border-radius: 8px; font-size: 0.9rem; display: none; }
+    #status.loading { background: #1a3a5c; color: #63b3ed; border: 1px solid #2c5282; }
+    #status.error { background: #3d1515; color: #fc8181; border: 1px solid #742a2a; }
+    #results { display: none; margin-top: 2rem; }
+    .angle-card { background: linear-gradient(135deg, #1a3a5c, #16213e); border: 1px solid #2c5282; border-radius: 12px; padding: 1.5rem 2rem; margin-bottom: 1.5rem; display: flex; align-items: center; gap: 2rem; flex-wrap: wrap; }
+    .angle-value { font-size: 3.5rem; font-weight: 800; color: #63b3ed; line-height: 1; }
+    .angle-value span { font-size: 1.5rem; color: #90cdf4; }
+    .angle-info h2 { font-size: 1rem; color: #90cdf4; margin-bottom: 0.25rem; }
+    .angle-info p { font-size: 0.85rem; color: #718096; max-width: 380px; }
+    .badge { display: inline-block; padding: 0.3rem 0.85rem; border-radius: 99px; font-size: 0.8rem; font-weight: 700; margin-top: 0.5rem; }
+    .badge.low { background: #276749; color: #9ae6b4; }
+    .badge.mid { background: #7b341e; color: #fbd38d; }
+    .badge.high { background: #742a2a; color: #fc8181; }
+    .images-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; margin-bottom: 1.5rem; }
+    @media (max-width: 640px) { .images-grid { grid-template-columns: 1fr; } }
+    .image-card { background: #1a1f2e; border: 1px solid #2d3748; border-radius: 12px; overflow: hidden; }
+    .image-card .label { padding: 0.6rem 1rem; font-size: 0.8rem; font-weight: 600; color: #a0aec0; background: #16213e; border-bottom: 1px solid #2d3748; text-transform: uppercase; letter-spacing: 0.05em; }
+    .image-card img { width: 100%; display: block; max-height: 480px; object-fit: contain; background: #0f1117; }
+    .points-card { background: #1a1f2e; border: 1px solid #2d3748; border-radius: 12px; overflow: hidden; }
+    .points-card .label { padding: 0.75rem 1rem; font-size: 0.8rem; font-weight: 600; color: #a0aec0; background: #16213e; border-bottom: 1px solid #2d3748; text-transform: uppercase; letter-spacing: 0.05em; }
+    .points-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
+    .point-item { padding: 0.65rem 1rem; border-right: 1px solid #2d3748; border-bottom: 1px solid #2d3748; }
+    .point-item .name { font-size: 0.75rem; color: #68d391; font-weight: 600; text-transform: capitalize; }
+    .point-item .coords { font-size: 0.8rem; color: #718096; font-family: monospace; margin-top: 0.15rem; }
+    .separator { margin: 2rem 0; border: none; border-top: 1px solid #2d3748; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">&#x1F6B4;</div>
+  <div>
+    <h1>Bike Pose Analyzer</h1>
+    <p>Analise postural de ciclistas com MediaPipe</p>
+  </div>
+</header>
+
+<main>
+  <div class="upload-zone" id="drop-zone">
+    <div class="icon">&#x1F4F7;</div>
+    <p>Arraste uma foto aqui ou <span>clique para escolher</span></p>
+    <p style="font-size:0.8rem; margin-top:0.4rem;">JPG, JPEG, PNG, BMP, WEBP &middot; Max. 16 MB</p>
+    <input type="file" id="file-input" accept=".jpg,.jpeg,.png,.bmp,.webp" />
+    <button class="btn" id="choose-btn" type="button">Escolher arquivo</button>
+  </div>
+
+  <div id="status"></div>
+
+  <div id="results">
+    <hr class="separator" />
+    <div class="angle-card">
+      <div class="angle-value" id="angle-display">--<span>&deg;</span></div>
+      <div class="angle-info">
+        <h2>Angulo do Tronco</h2>
+        <p id="angle-desc">Calculado entre o vetor quadril-ombro e a linha horizontal de referencia.</p>
+        <span class="badge" id="angle-badge"></span>
+      </div>
+    </div>
+    <div class="images-grid">
+      <div class="image-card">
+        <div class="label">Original</div>
+        <img id="img-original" src="" alt="Imagem original" />
+      </div>
+      <div class="image-card">
+        <div class="label">Anotada pelo MediaPipe</div>
+        <img id="img-anotada" src="" alt="Imagem anotada" />
+      </div>
+    </div>
+    <div class="points-card">
+      <div class="label">Pontos detectados (pixels)</div>
+      <div class="points-grid" id="points-grid"></div>
+    </div>
+  </div>
+</main>
+
+<script>
+  const dropZone     = document.getElementById("drop-zone");
+  const fileInput    = document.getElementById("file-input");
+  const chooseBtn    = document.getElementById("choose-btn");
+  const statusEl     = document.getElementById("status");
+  const results      = document.getElementById("results");
+  const imgOriginal  = document.getElementById("img-original");
+  const imgAnotada   = document.getElementById("img-anotada");
+  const angleDisplay = document.getElementById("angle-display");
+  const angleDesc    = document.getElementById("angle-desc");
+  const angleBadge   = document.getElementById("angle-badge");
+  const pointsGrid   = document.getElementById("points-grid");
+
+  chooseBtn.addEventListener("click", () => fileInput.click());
+  dropZone.addEventListener("click", (e) => { if (e.target !== chooseBtn) fileInput.click(); });
+  fileInput.addEventListener("change", () => { if (fileInput.files[0]) processar(fileInput.files[0]); });
+  dropZone.addEventListener("dragover", (e) => { e.preventDefault(); dropZone.classList.add("dragging"); });
+  dropZone.addEventListener("dragleave", () => dropZone.classList.remove("dragging"));
+  dropZone.addEventListener("drop", (e) => {
+    e.preventDefault();
+    dropZone.classList.remove("dragging");
+    const file = e.dataTransfer.files[0];
+    if (file) processar(file);
+  });
+
+  async function processar(file) {
+    results.style.display = "none";
+    showStatus("loading", "Processando imagem... aguarde");
+    chooseBtn.disabled = true;
+    imgOriginal.src = URL.createObjectURL(file);
+    const form = new FormData();
+    form.append("imagem", file);
+    try {
+      const resp = await fetch("/processar", { method: "POST", body: form });
+      const data = await resp.json();
+      if (!resp.ok) { showStatus("error", "Erro: " + data.erro); chooseBtn.disabled = false; return; }
+      hideStatus();
+      exibirResultados(data);
+    } catch (err) {
+      showStatus("error", "Erro de conexao com o servidor.");
+    } finally {
+      chooseBtn.disabled = false;
+    }
+  }
+
+  function exibirResultados(data) {
+    const angulo = data.angulo_tronco;
+    angleDisplay.innerHTML = angulo + "<span>&deg;</span>";
+    let descricao, badgeClass, badgeTexto;
+    if (angulo < 30) {
+      descricao = "Postura bastante inclinada para frente (posicao aerodinamica).";
+      badgeClass = "high"; badgeTexto = "Muito inclinado";
+    } else if (angulo < 50) {
+      descricao = "Inclinacao moderada - tipica de ciclistas de estrada.";
+      badgeClass = "mid"; badgeTexto = "Moderado";
+    } else {
+      descricao = "Tronco ereto - comum em bikes de lazer ou mountain bike.";
+      badgeClass = "low"; badgeTexto = "Ereto";
+    }
+    angleDesc.textContent = descricao;
+    angleBadge.textContent = badgeTexto;
+    angleBadge.className = "badge " + badgeClass;
+    imgAnotada.src = data.imagem_anotada;
+    pointsGrid.innerHTML = "";
+    for (const [nome, coords] of Object.entries(data.pontos)) {
+      const div = document.createElement("div");
+      div.className = "point-item";
+      div.innerHTML = "<div class='name'>" + nome + "</div><div class='coords'>x: " + coords[0] + ", y: " + coords[1] + "</div>";
+      pointsGrid.appendChild(div);
+    }
+    results.style.display = "block";
+    results.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  function showStatus(type, msg) { statusEl.textContent = msg; statusEl.className = type; statusEl.style.display = "block"; }
+  function hideStatus() { statusEl.style.display = "none"; }
+</script>
+</body>
+</html>

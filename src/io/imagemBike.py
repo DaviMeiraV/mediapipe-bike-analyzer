@@ -75,3 +75,36 @@ def salvar_imagem_anotada(
                 (20, 75), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (255, 0, 0), 2)
 
     return cv2.imwrite(str(caminho_saida), imagem)
+
+
+def anotar_imagem_em_bytes(imagem_original, snapshot: SnapshotPostural, landmarks_mediapipe):
+    """Anota a imagem e retorna os bytes JPEG para uso em frontend."""
+    modulo_pose = mp.solutions.pose
+    modulo_desenho = mp.solutions.drawing_utils
+
+    imagem = imagem_original.copy()
+    modulo_desenho.draw_landmarks(imagem, landmarks_mediapipe, modulo_pose.POSE_CONNECTIONS)
+
+    pares = [
+        ("orelha", "ombro"), ("ombro", "cotovelo"), ("cotovelo", "punho"),
+        ("quadril", "joelho"), ("joelho", "tornozelo"), ("tornozelo", "pe"),
+    ]
+    for origem, destino in pares:
+        cv2.line(imagem, snapshot.pontos[origem], snapshot.pontos[destino], (255, 255, 255), 2)
+
+    quadril = snapshot.pontos["quadril"]
+    cv2.line(imagem, quadril, (quadril[0] - 120, quadril[1]), (255, 0, 0), 2)
+
+    for nome, ponto in snapshot.pontos.items():
+        dx, dy = DESLOCAMENTOS_ROTULOS.get(nome, (10, -10))
+        cv2.circle(imagem, ponto, 6, (0, 255, 0), -1)
+        cv2.putText(imagem, nome, (ponto[0] + dx, ponto[1] + dy),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.55, (0, 255, 255), 2)
+
+    cv2.putText(imagem, f"Angulo do tronco: {snapshot.angulo_tronco:.1f} graus",
+                (20, 40), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 255, 255), 2)
+    cv2.putText(imagem, "Linha azul = referencia horizontal",
+                (20, 75), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (255, 0, 0), 2)
+
+    sucesso, buffer = cv2.imencode('.jpg', imagem)
+    return buffer.tobytes() if sucesso else None
