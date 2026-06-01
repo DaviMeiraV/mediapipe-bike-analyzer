@@ -1,11 +1,10 @@
-# pylint: disable=no-member
 """Leitura, anotação e escrita de imagens."""
 
 from pathlib import Path
 
 import cv2
-import mediapipe as mp
 
+from src.analyzers.poseAnalyzer import POSE_CONNECTIONS
 from src.domain.models import SnapshotPostural
 
 EXTENSOES_VALIDAS = {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
@@ -43,11 +42,14 @@ def salvar_imagem_anotada(
 ) -> bool:
     """Anota a imagem com pontos, segmentos e ângulo, e salva em disco."""
     imagem = imagem_original.copy()
-    modulo_pose = mp.solutions.pose
-    modulo_desenho = mp.solutions.drawing_utils
+    altura, largura = imagem.shape[:2]
 
-    # Esqueleto completo do MediaPipe
-    modulo_desenho.draw_landmarks(imagem, landmarks_mediapipe, modulo_pose.POSE_CONNECTIONS)
+    # Esqueleto completo
+    for i, j in POSE_CONNECTIONS:
+        if i < len(landmarks_mediapipe) and j < len(landmarks_mediapipe):
+            p1 = (int(landmarks_mediapipe[i].x * largura), int(landmarks_mediapipe[i].y * altura))
+            p2 = (int(landmarks_mediapipe[j].x * largura), int(landmarks_mediapipe[j].y * altura))
+            cv2.line(imagem, p1, p2, (80, 80, 80), 1)
 
     # Segmentos principais
     pares = [
@@ -79,11 +81,14 @@ def salvar_imagem_anotada(
 
 def anotar_imagem_em_bytes(imagem_original, snapshot: SnapshotPostural, landmarks_mediapipe):
     """Anota a imagem e retorna os bytes JPEG para uso em frontend."""
-    modulo_pose = mp.solutions.pose
-    modulo_desenho = mp.solutions.drawing_utils
-
     imagem = imagem_original.copy()
-    modulo_desenho.draw_landmarks(imagem, landmarks_mediapipe, modulo_pose.POSE_CONNECTIONS)
+    altura, largura = imagem.shape[:2]
+
+    for i, j in POSE_CONNECTIONS:
+        if i < len(landmarks_mediapipe) and j < len(landmarks_mediapipe):
+            p1 = (int(landmarks_mediapipe[i].x * largura), int(landmarks_mediapipe[i].y * altura))
+            p2 = (int(landmarks_mediapipe[j].x * largura), int(landmarks_mediapipe[j].y * altura))
+            cv2.line(imagem, p1, p2, (80, 80, 80), 1)
 
     pares = [
         ("orelha", "ombro"), ("ombro", "cotovelo"), ("cotovelo", "punho"),

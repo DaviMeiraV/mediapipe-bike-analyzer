@@ -4,11 +4,10 @@ import base64
 from pathlib import Path
 
 import cv2
-import mediapipe as mp
 import numpy as np
 from flask import Flask, jsonify, render_template, request
 
-from src.analyzers.poseAnalyzer import AnalisadorDePose
+from src.analyzers.poseAnalyzer import AnalisadorDePose, POSE_CONNECTIONS
 from src.io.imagemBike import DESLOCAMENTOS_ROTULOS
 
 app = Flask(__name__)
@@ -54,10 +53,13 @@ def processar():
 def _anotar_em_memoria(imagem_original, snapshot, landmarks_mediapipe):
     """Anota a imagem e retorna o array (sem salvar em disco)."""
     imagem = imagem_original.copy()
-    modulo_pose = mp.solutions.pose
-    modulo_desenho = mp.solutions.drawing_utils
+    altura, largura = imagem.shape[:2]
 
-    modulo_desenho.draw_landmarks(imagem, landmarks_mediapipe, modulo_pose.POSE_CONNECTIONS)
+    for i, j in POSE_CONNECTIONS:
+        if i < len(landmarks_mediapipe) and j < len(landmarks_mediapipe):
+            p1 = (int(landmarks_mediapipe[i].x * largura), int(landmarks_mediapipe[i].y * altura))
+            p2 = (int(landmarks_mediapipe[j].x * largura), int(landmarks_mediapipe[j].y * altura))
+            cv2.line(imagem, p1, p2, (80, 80, 80), 1)
 
     pares = [
         ("orelha", "ombro"), ("ombro", "cotovelo"), ("cotovelo", "punho"),
